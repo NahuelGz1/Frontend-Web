@@ -6,8 +6,10 @@ La comunicación entre frontend y backend sigue realizándose en Python mediante
 
 ## Requisitos
 
-- Docker Desktop con Compose en Windows (con WSL 2 habilitado) o Linux; en Linux
-  también se puede usar Docker Engine con el plugin Docker Compose.
+- Docker Desktop con Compose en macOS o Windows (con WSL 2 habilitado); en
+  Ubuntu también se puede usar Docker Engine con el plugin Docker Compose.
+- Docker Compose v2.24.4 o superior para limitar los servidores de desarrollo
+  al equipo local.
 - Los dos repositorios clonados como directorios hermanos:
 
   ```text
@@ -16,6 +18,8 @@ La comunicación entre frontend y backend sigue realizándose en Python mediante
   └── Frontend-Web/
   ```
 
+- El checkout de `Backend_Api` debe incluir
+  `app/db/catalogo_servicios.sql`; actualmente ese archivo está en `develop`.
 - Docker debe tener acceso a esos directorios. En Docker Desktop habilitá el
   acceso a los archivos si es necesario.
 
@@ -24,14 +28,8 @@ La comunicación entre frontend y backend sigue realizándose en Python mediante
 1. Abrí una terminal en `Frontend-Web` y copiá la configuración de ejemplo:
 
    ```bash
-   # Linux, Git Bash o WSL
+   # macOS, Ubuntu, Git Bash o WSL
    cp .env.docker.example .env.docker
-   ```
-
-   En PowerShell:
-
-   ```powershell
-   Copy-Item .env.docker.example .env.docker
    ```
 
 2. Editá `.env.docker`: reemplazá las dos contraseñas de MySQL y las claves
@@ -41,27 +39,49 @@ La comunicación entre frontend y backend sigue realizándose en Python mediante
    Usar valores hexadecimales evita problemas con caracteres especiales de
    Compose. No compartas ni subas `.env.docker` al repositorio.
 
-3. Desde `Frontend-Web`, ejecutá:
+3. Desde `Frontend-Web`, iniciá el entorno de desarrollo:
 
    ```bash
-   docker compose --env-file .env.docker up --build -d
-   docker compose --env-file .env.docker ps
+   # macOS, Ubuntu, Git Bash o WSL
+   ./dev.sh
    ```
 
    La primera vez puede tardar varios minutos en descargar las imágenes,
    instalar dependencias e inicializar la base. Si algún servicio falla:
 
    ```bash
-   docker compose --env-file .env.docker logs --tail=100
+   ./dev.sh logs
    ```
 
-4. Abrí <http://localhost:3000>. El backend también está disponible desde la
-   misma computadora en <http://localhost:5000/api/ping>. MySQL no publica un
-   puerto en el anfitrión.
+4. Abrí <http://localhost:3000>. BrowserSync actualiza el navegador al guardar
+   cambios. El backend también está disponible desde la misma computadora en
+   <http://localhost:5000/api/ping>. MySQL no publica un puerto en el anfitrión.
 
 El puerto del frontend puede cambiarse con `FRONTEND_PORT` y el del backend
-con `BACKEND_PORT` en `.env.docker`. Si cambiás el puerto del frontend,
-actualizá también `FRONTEND_URL`.
+con `BACKEND_PORT` en `.env.docker`. En modo desarrollo, `FRONTEND_PORT` es el
+puerto de BrowserSync; configurá `LIVE_RELOAD_URL` con la misma dirección si
+necesitás que los enlaces de recuperación usen una URL distinta.
+
+## Desarrollo con recarga automática
+
+`compose.dev.yaml` es una sobreescritura para desarrollo sobre `compose.yaml`.
+Monta el código fuente de ambos repositorios en modo de solo lectura y ejecuta
+los servidores Flask con `--debug`. BrowserSync observa Python, plantillas y
+archivos estáticos y recarga el navegador al guardarlos. Abre el sitio en
+`http://localhost:3000`: BrowserSync ocupa el puerto publicado y reenvía las
+peticiones al frontend Flask dentro de la red de Docker.
+
+Para ver los registros:
+
+```bash
+./dev.sh logs
+```
+
+Los cambios en `requirements.txt` o en un `Dockerfile` sí requieren reconstruir
+las imágenes con `up --build`. El puerto del frontend en este modo queda disponible solo desde el equipo
+local; no expongas el servidor de depuración ni BrowserSync a una red pública.
+Para usar otro host o puerto en enlaces de recuperación, configurá
+`LIVE_RELOAD_URL` en el entorno de Compose.
 
 ## Datos y servicios externos
 
@@ -164,11 +184,11 @@ desarrollo, nunca en producción.
 
 ## Acceso desde otro dispositivo
 
-El puerto del frontend escucha en las interfaces del anfitrión. Para acceder
-desde un celular o computadora de la misma red, usá
-`http://IP_DEL_ANFITRION:3000` (o el puerto configurado) y permití el puerto en
-el firewall. Configurá `FRONTEND_URL` con esa misma dirección para que los
-enlaces de los correos funcionen desde el dispositivo.
+En modo desarrollo, el puerto se limita a `localhost` y no se puede usar desde
+otro dispositivo. Para acceder desde otro equipo de la misma red, ejecutá
+Compose sin `-f compose.dev.yaml` y usá
+`http://IP_DEL_ANFITRION:3000` (o el puerto configurado). Configurá
+`FRONTEND_URL` con esa dirección para que funcionen los enlaces de correo.
 
 Para acceso público necesitás configurar un dominio, HTTPS y un proxy inverso.
 Con HTTPS, configurá `SESSION_COOKIE_SECURE=true`. Esta configuración es para
@@ -180,14 +200,14 @@ ni una configuración segura de producción.
 Ejecutá estos comandos desde `Frontend-Web`:
 
 ```bash
+# Iniciar o reconstruir
+./dev.sh
+
 # Ver logs
-docker compose --env-file .env.docker logs -f
+./dev.sh logs
 
-# Reconstruir después de cambiar código o dependencias
-docker compose --env-file .env.docker up --build -d
-
-# Detener sin borrar la base
-docker compose --env-file .env.docker down
+# Detener sin borrar la base de datos
+./dev.sh stop
 ```
 
 No uses `docker compose down -v` salvo que quieras eliminar **todos los datos**
