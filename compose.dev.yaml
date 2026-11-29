@@ -1,0 +1,85 @@
+services:
+  backend:
+    command:
+      - python
+      - -m
+      - flask
+      - --app
+      - wsgi:app
+      - run
+      - --debug
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --extra-files
+      - app.py
+    environment:
+      FRONTEND_URL: ${LIVE_RELOAD_URL:-http://localhost:3000}
+      PASSWORD_RESET_URL: ${LIVE_RELOAD_URL:-http://localhost:3000}/auth/restablecer-contrasena
+    restart: "no"
+    volumes:
+      - ../Backend_Api/app.py:/app/app.py:ro
+      - ../Backend_Api/db.py:/app/db.py:ro
+      - ../Backend_Api/wsgi.py:/app/wsgi.py:ro
+      - ../Backend_Api/app:/app/app:ro
+
+  frontend:
+    command:
+      - python
+      - -m
+      - flask
+      - --app
+      - app:create_app
+      - run
+      - --debug
+      - --host
+      - 0.0.0.0
+      - --port
+      - "3000"
+    restart: "no"
+    ports: !override []
+    volumes:
+      - ./app.py:/app/app.py:ro
+      - ./routes:/app/routes:ro
+      - ./services:/app/services:ro
+      - ./templates:/app/templates:ro
+      - ./static:/app/static:ro
+      - ./utils:/app/utils:ro
+
+  live-reload:
+    build:
+      context: .
+      dockerfile: Dockerfile.livereload
+    entrypoint:
+      - browser-sync
+    command:
+      - start
+      - --proxy
+      - http://frontend:3000
+      - --files
+      - /workspace/templates/**/*.html,/workspace/static/**/*,/workspace/routes/**/*.py,/workspace/services/**/*.py,/workspace/app.py,/workspace/backend/**/*.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "3000"
+      - --no-open
+      - --no-ui
+      - --no-notify
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "500"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      frontend:
+        condition: service_started
+    volumes:
+      - ./app.py:/workspace/app.py:ro
+      - ./routes:/workspace/routes:ro
+      - ./services:/workspace/services:ro
+      - ./templates:/workspace/templates:ro
+      - ./static:/workspace/static:ro
+      - ../Backend_Api/app.py:/workspace/backend/app.py:ro
+      - ../Backend_Api/db.py:/workspace/backend/db.py:ro
+      - ../Backend_Api/app:/workspace/backend/app:ro

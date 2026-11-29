@@ -1,0 +1,5 @@
+FROM node:22-alpine
+
+RUN npm install --global browser-sync@2.29.3
+
+WORKDIR /workspace
